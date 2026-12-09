@@ -33,69 +33,55 @@
 
     <div class="app-shell">
         <aside class="sidebar" id="sidebar">
-            <div class="brand"><div class="brand-mark"><svg><use href="#icon-shield"></use></svg></div><div><strong>Proxy Server</strong><span>Security control plane</span></div></div>
+            <div class="brand"><div class="brand-mark"><svg><use href="#icon-shield"></use></svg></div><div><strong>Proxy Server</strong><span>Programming Club Lab</span></div></div>
             <nav class="nav-list" aria-label="Main navigation">
-                <button class="nav-item active" data-view="overview"><svg><use href="#icon-grid"></use></svg><span>Overview</span></button>
-                <button class="nav-item" data-view="connections"><svg><use href="#icon-plug"></use></svg><span>Connections</span><span class="nav-count" id="nav-connection-count">0</span></button>
-                <button class="nav-item" data-view="playground"><svg><use href="#icon-message"></use></svg><span>Secure playground</span></button>
-                <button class="nav-item" data-view="activity"><svg><use href="#icon-activity"></use></svg><span>Security activity</span></button>
-                <button class="nav-item" data-view="policies"><svg><use href="#icon-sliders"></use></svg><span>Policy controls</span></button>
+                <button class="nav-item active" data-view="overview"><svg><use href="#icon-grid"></use></svg><span>Home</span></button>
+                <button class="nav-item" data-view="connections"><svg><use href="#icon-plug"></use></svg><span>Connect</span><span class="nav-count" id="nav-connection-count">0</span></button>
+                <button class="nav-item" data-view="playground"><svg><use href="#icon-message"></use></svg><span>Test</span></button>
+                <button class="nav-item" data-view="activity"><svg><use href="#icon-activity"></use></svg><span>Results</span></button>
+                <button class="nav-item" data-view="policies"><svg><use href="#icon-sliders"></use></svg><span>Rules</span></button>
             </nav>
-            <div class="sidebar-card"><div class="mini-shield"><svg><use href="#icon-shield"></use></svg></div><div><span>Transport profile</span><strong>X25519 + ML-KEM-768</strong><small>TLS 1.3 · mutual authentication</small></div></div>
             <div class="sidebar-footer"><span class="health-dot" id="sidebar-health-dot"></span><div><strong id="sidebar-health-label">Checking backend</strong><small id="sidebar-health-url">Local control plane</small></div></div>
         </aside>
 
         <div class="app-main">
             <header class="topbar">
                 <button class="icon-button mobile-menu" id="mobile-menu" aria-label="Open navigation"><svg><use href="#icon-menu"></use></svg></button>
-                <div class="page-context"><span>CONTROL PLANE</span><h1 id="page-title">Overview</h1></div>
-                <div class="topbar-actions"><div class="live-pill"><span></span>Live enforcement</div><button class="operator-button" id="operator-button"><svg><use href="#icon-lock"></use></svg><span id="operator-label">Sign in</span></button></div>
+                <div class="page-context"><span>SHARED SECURITY WORKSPACE</span><h1 id="page-title">Home</h1></div>
+                <div class="topbar-actions"><div class="live-pill"><span></span>Protection active</div><button class="operator-button" id="operator-button"><svg><use href="#icon-lock"></use></svg><span id="operator-label">Sign in</span></button></div>
             </header>
 
             <main class="content">
-                <section class="view active" id="view-overview" data-title="Overview">
-                    <div class="hero-grid">
-                        <div class="hero-copy">
-                            <div class="eyebrow"><span></span>Agent security fabric</div>
-                            <h2>Connect your AI.<br><em>Guard every boundary.</em></h2>
-                            <p>Route agents, models, tools, and data through one observable enforcement layer—before untrusted input becomes an action.</p>
-                            <div class="hero-actions"><button class="button primary" data-action="connect"><svg><use href="#icon-plus"></use></svg>Connect a service</button><button class="button ghost" data-action="playground">Open playground<svg><use href="#icon-arrow"></use></svg></button></div>
+                <section class="view active" id="view-overview" data-title="Home">
+                    <div class="welcome-card">
+                        <div class="welcome-copy">
+                            <span class="community-badge">Programming Club × Proxy Server</span>
+                            <h2>Build AI projects.<br><em>Test them safely.</em></h2>
+                            <p>A shared security workspace where club members can connect an AI service, test real prompts, and review every security decision.</p>
+                            <div class="hero-actions"><button class="button primary" data-action="connect"><svg><use href="#icon-plus"></use></svg>Connect a service</button><button class="button ghost" data-action="playground">Try a safety test</button></div>
                         </div>
-                        <div class="network-map" aria-label="Proxy Server connection architecture">
-                            <div class="map-label">LIVE TRUST PATH</div>
-                            <div class="map-node source-node"><span class="node-icon"><svg><use href="#icon-cpu"></use></svg></span><span><small>CLIENT LAYER</small><strong>Agents & apps</strong></span></div>
-                            <div class="map-line line-left"><i></i></div>
-                            <div class="guard-core"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-shield"><svg><use href="#icon-shield"></use></svg></div><strong>PROXY SERVER</strong><small>Policy gateway</small></div>
-                            <div class="map-line line-right-top"><i></i></div><div class="map-line line-right-bottom"><i></i></div>
-                            <div class="map-node target-node ai-node"><span class="node-icon violet"><svg><use href="#icon-cpu"></use></svg></span><span><small>MODEL LAYER</small><strong id="map-ai-label">AI providers</strong></span><b id="map-ai-state">Not connected</b></div>
-                            <div class="map-node target-node data-node"><span class="node-icon amber"><svg><use href="#icon-database"></use></svg></span><span><small>DATA LAYER</small><strong id="map-data-label">Databases & tools</strong></span><b id="map-data-state">Not connected</b></div>
-                            <div class="map-protocols"><span>PQC HYBRID</span><span>mTLS</span><span>JWT BINDING</span></div>
+                        <div class="simple-flow" aria-label="Three-step Proxy Server workflow">
+                            <div class="flow-heading"><span>How it works</span><b>3 simple steps</b></div>
+                            <div class="flow-step"><span>1</span><div><strong>Connect</strong><small>Add your AI, database, API, or MCP server.</small></div><svg><use href="#icon-plug"></use></svg></div>
+                            <div class="flow-step active"><span>2</span><div><strong>Protect</strong><small>Proxy Server checks prompts, actions, and output.</small></div><svg><use href="#icon-shield"></use></svg></div>
+                            <div class="flow-step"><span>3</span><div><strong>Review</strong><small>See what was allowed, blocked, or redacted.</small></div><svg><use href="#icon-activity"></use></svg></div>
+                            <div class="flow-security"><svg><use href="#icon-lock"></use></svg><span>TLS 1.3 · mTLS · ML-KEM-768 · private credentials</span></div>
                         </div>
+                        <span class="visually-hidden" id="map-ai-label">AI providers</span><span class="visually-hidden" id="map-ai-state">Not connected</span><span class="visually-hidden" id="map-data-label">Databases & tools</span><span class="visually-hidden" id="map-data-state">Not connected</span>
                     </div>
 
                     <div class="metric-grid">
-                        <article class="metric-card"><div><span>Verified connections</span><strong id="metric-verified">0</strong></div><div class="metric-icon mint"><svg><use href="#icon-plug"></use></svg></div><small id="metric-connections-note">Unlock to load integrations</small></article>
-                        <article class="metric-card"><div><span>Guarded requests</span><strong id="metric-requests">0</strong></div><div class="metric-icon blue"><svg><use href="#icon-activity"></use></svg></div><small>Secret-safe traces retained locally</small></article>
-                        <article class="metric-card"><div><span>Policy revision</span><strong id="metric-policy">—</strong></div><div class="metric-icon purple"><svg><use href="#icon-sliders"></use></svg></div><small id="metric-policy-note">Runtime policy state</small></article>
-                        <article class="metric-card"><div><span>Transport controls</span><strong>5/5</strong></div><div class="metric-icon amber"><svg><use href="#icon-shield"></use></svg></div><small>TLS 1.3 + post-quantum profile</small></article>
+                        <article class="metric-card"><div><span>Connected services</span><strong id="metric-verified">0</strong></div><div class="metric-icon mint"><svg><use href="#icon-plug"></use></svg></div><small id="metric-connections-note">Sign in to load your workspace</small></article>
+                        <article class="metric-card"><div><span>Requests tested</span><strong id="metric-requests">0</strong></div><div class="metric-icon blue"><svg><use href="#icon-activity"></use></svg></div><small>Security results without stored prompt text</small></article>
+                        <article class="metric-card"><div><span>Rules version</span><strong id="metric-policy">—</strong></div><div class="metric-icon purple"><svg><use href="#icon-sliders"></use></svg></div><small id="metric-policy-note">Runtime policy state</small></article>
+                        <article class="metric-card"><div><span>Security checks</span><strong>5/5</strong></div><div class="metric-icon amber"><svg><use href="#icon-shield"></use></svg></div><small>All transport protections enabled</small></article>
                     </div>
 
-                    <div class="overview-lower">
-                        <section class="panel posture-panel">
-                            <div class="panel-heading"><div><span class="kicker">SECURITY POSTURE</span><h3>Defense in depth</h3></div><span class="score-chip">5 controls active</span></div>
-                            <div class="control-list">
-                                <div class="control-row"><span class="control-check"><svg><use href="#icon-check"></use></svg></span><div><strong>Hybrid post-quantum key exchange</strong><small>Classical X25519 combined with ML-KEM-768</small></div><b>Required</b></div>
-                                <div class="control-row"><span class="control-check"><svg><use href="#icon-check"></use></svg></span><div><strong>Mutual workload identity</strong><small>Per-service certificates, no shared agent identity</small></div><b>Enforced</b></div>
-                                <div class="control-row"><span class="control-check"><svg><use href="#icon-check"></use></svg></span><div><strong>Runtime guardrail pipeline</strong><small>Input, retrieval, action, and output enforcement</small></div><b>Active</b></div>
-                                <div class="control-row"><span class="control-check"><svg><use href="#icon-check"></use></svg></span><div><strong>Credential-safe observability</strong><small>Decision metadata retained without prompt or secret bodies</small></div><b>Recording</b></div>
-                            </div>
-                        </section>
-                        <section class="panel quickstart-panel">
-                            <div class="panel-heading"><div><span class="kicker">QUICK START</span><h3>Bring your own stack</h3></div></div>
-                            <ol class="step-list"><li><span>01</span><div><strong>Sign in to your workspace</strong><small>Use Google, or run a limited guest safety test.</small></div></li><li><span>02</span><div><strong>Connect your own AI and data</strong><small>Credentials stay write-only and isolated to your identity.</small></div></li><li><span>03</span><div><strong>Verify, route, and observe</strong><small>Run a live model request and inspect every decision.</small></div></li></ol>
-                            <button class="text-button" id="quickstart-button">Start connection setup<svg><use href="#icon-arrow"></use></svg></button>
-                        </section>
-                    </div>
+                    <section class="club-workspace panel">
+                        <div><span class="kicker">CLUB WORKFLOW</span><h3>One place for your team to connect, test, and learn</h3><p>Each member signs in to a private workspace. Service credentials are write-only, and shared demos can use limited guest access.</p></div>
+                        <div class="club-points"><span><svg><use href="#icon-check"></use></svg>Individual sign-in and API tokens</span><span><svg><use href="#icon-check"></use></svg>Real AI and database connections</span><span><svg><use href="#icon-check"></use></svg>Explainable security decisions</span></div>
+                        <button class="button ghost" id="quickstart-button">Set up your workspace</button>
+                    </section>
                 </section>
 
                 <section class="view" id="view-connections" data-title="Connections">
