@@ -178,7 +178,7 @@ async function logOut() {
     await signOut();
     clearIdentity();
     $('#account-modal').close();
-    showToast('Signed out', 'This browser no longer has access to your Guard-AI workspace.');
+    showToast('Signed out', 'This browser no longer has access to your Proxy Server workspace.');
 }
 
 async function unlockConsole(token) {
@@ -261,7 +261,7 @@ async function generatePersonalAccessToken() {
         $('#personal-token-value').value = result.token;
         $('#personal-token-expiry').textContent = `Expires ${formatDate(result.expires_at, true)} · shown once`;
         $('#personal-token-result').hidden = false;
-        showToast('Personal token created', 'Copy it now; Guard-AI will not show it again.');
+        showToast('Personal token created', 'Copy it now; Proxy Server will not show it again.');
     } catch (error) {
         if (!handleAuthError(error)) showToast('Token creation failed', describeError(error), 'error');
     } finally {
@@ -400,7 +400,7 @@ async function runConnectionTest(connection, button) {
 
 function confirmRemoval(connection) {
     const dialog = $('#confirm-modal');
-    $('#confirm-copy').textContent = `${connection.name} and its stored credentials will be cleared from Guard-AI memory.`;
+    $('#confirm-copy').textContent = `${connection.name} and its stored credentials will be cleared from Proxy Server memory.`;
     dialog.showModal();
     return new Promise((resolve) => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true }));
 }
@@ -591,7 +591,7 @@ function appendMessage(text, role) {
     const avatar = make('div', 'message-avatar');
     avatar.append(role === 'user' ? make('span', '', 'YOU') : icon('shield'));
     const body = make('div');
-    body.append(make('span', '', role === 'user' ? 'You' : 'Guard-AI'), make('p', '', text));
+    body.append(make('span', '', role === 'user' ? 'You' : 'Proxy Server'), make('p', '', text));
     row.append(avatar, body);
     $('#chat-history').append(row);
     $('#chat-history').scrollTop = $('#chat-history').scrollHeight;
@@ -843,7 +843,7 @@ async function initialize() {
     } else {
         $('#sidebar-health-dot').className = 'health-dot offline';
         $('#sidebar-health-label').textContent = 'Backend offline';
-        showToast('Backend offline', 'Start the Guard-AI API to enable live controls.', 'error');
+        showToast('Backend offline', 'Start the Proxy Server API to enable live controls.', 'error');
     }
     if (catalogResult.status === 'fulfilled') state.catalog = catalogResult.value;
     else showToast('Catalog unavailable', 'Connector definitions could not be loaded.', 'error');

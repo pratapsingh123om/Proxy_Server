@@ -1,7 +1,7 @@
 {
-  "name": "frontend",
+  "name": "proxy-server-frontend",
   "version": "1.0.0",
-  "description": "",
+  "description": "Security control plane for AI agents, tools, and data connections",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
