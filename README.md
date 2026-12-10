@@ -1,6 +1,6 @@
-# Guard-AI: Enterprise Agent Guardrails
+# Proxy_Server: Enterprise Agent Guardrails
 
-Guard-AI is an evaluated security-gateway prototype for AI agents. It sits between the user, the model, data connectors, and tool calls so each boundary can be authenticated, authorized, inspected, and traced. The included in-memory registry is a demonstration component, not production secret storage.
+Proxy_Server is an evaluated security-gateway prototype for AI agents. It sits between the user, the model, data connectors, and tool calls so each boundary can be authenticated, authorized, inspected, and traced. The included in-memory registry is a demonstration component, not production secret storage.
 
 ## Core Security Features
 
@@ -47,7 +47,7 @@ The system is split into two tightly integrated pipelines:
 ## API Endpoints
 - `GET /health` : API status
 - `GET /api/v1/auth/config|me` : Browser auth bootstrap and current identity
-- `POST /api/v1/auth/tokens` : Mint an expiring personal Guard-AI bearer token
+- `POST /api/v1/auth/tokens` : Mint an expiring personal Proxy_Server bearer token
 - `GET /api/v1/demo/health` : Live demo-service and SQLite readiness check
 - `GET /api/v1/demo/summary|customers|orders` : Read-only synthetic demo data
 - `POST /api/v1/chat` : Authenticated guardrail pipeline, optional live OpenRouter generation, and trace creation
@@ -66,10 +66,10 @@ Supabase, redirect, and Vercel settings.
 
 The deployment includes a synthetic customer/order service backed by a real,
 read-only SQLite database. In the dashboard, unlock the console, choose **Add
-connection**, and select **Guard-AI Demo Service**. The endpoint is filled from
+connection**, and select **Proxy_Server Demo Service**. The endpoint is filled from
 the current site origin; saving it runs an allowlisted live health check against
 the API and its database. Add **SQLite** with
-`sqlite:///guard-ai-demo.db` to verify the database directly in read-only mode.
+`sqlite:///Proxy_Server-demo.db` to verify the database directly in read-only mode.
 
 After either connection is verified, select it under **Data context** in the
 playground and submit a safe prompt such as “Give me the connected data
