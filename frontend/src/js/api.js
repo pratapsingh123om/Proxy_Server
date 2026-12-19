@@ -67,6 +67,10 @@ export function getCurrentIdentity(token) {
     return request('/auth/me', { token });
 }
 
+export function createGuestSession() {
+    return request('/auth/guest', { method: 'POST' });
+}
+
 export function createPersonalToken(token, expiresInHours = 24) {
     return request('/auth/tokens', {
         token,
@@ -111,7 +115,7 @@ export function listTraces(token, limit = 100) {
     return request(`/traces?limit=${encodeURIComponent(limit)}`, { token });
 }
 
-export function sendChatMessage(token, message, { aiConnectionId, dataConnectionIds = [] } = {}) {
+export function sendChatMessage(token, message, { aiConnectionId, dataConnectionIds = [], demoTable } = {}) {
     return request('/chat', {
         token,
         method: 'POST',
@@ -119,6 +123,7 @@ export function sendChatMessage(token, message, { aiConnectionId, dataConnection
             message,
             ai_connection_id: aiConnectionId || null,
             data_connection_ids: dataConnectionIds,
+            demo_table: demoTable || null,
         },
     });
 }

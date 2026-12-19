@@ -102,6 +102,68 @@ def test_guest_is_chat_only_and_has_a_quota(monkeypatch: pytest.MonkeyPatch) -> 
     assert exhausted.status_code == 429
 
 
+def test_server_issued_guest_can_run_read_only_database_demo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GUARD_GUEST_REQUEST_LIMIT", "3")
+    issued = client.post("/api/v1/auth/guest")
+
+    assert issued.status_code == 200
+    payload = issued.json()
+    assert payload["token"].startswith("gai_guest_")
+    assert payload["requests_remaining"] == 3
+    headers = {"Authorization": f"Bearer {payload['token']}"}
+
+    identity = client.get("/api/v1/auth/me", headers=headers)
+    assert identity.status_code == 200
+    assert identity.json()["is_anonymous"] is True
+    assert identity.json()["auth_method"] == "guest_token"
+    assert identity.json()["scopes"] == ["chat:invoke"]
+
+    denied = client.get("/api/v1/connections", headers=headers)
+    assert denied.status_code == 403
+
+    chat = client.post(
+        "/api/v1/chat",
+        headers=headers,
+        json={
+            "message": "Show me the connected customer records",
+            "demo_table": "customers",
+        },
+    )
+    assert chat.status_code == 200
+    result = chat.json()
+    assert result["response_mode"] == "database_tool"
+    assert result["guest_requests_remaining"] == 2
+    assert result["tool_calls"] == [
+        {
+            "tool": "sqlite.read_table",
+            "status": "completed",
+            "database": "guard-ai-demo.db",
+            "table": "customers",
+            "rows_returned": 3,
+            "mode": "read_only",
+        }
+    ]
+    assert result["data_contexts"][0]["rows"][0]["organization"] == "Northstar Labs"
+    assert "Northstar Labs" in result["response"]
+
+
+def test_guest_mode_does_not_require_supabase_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
+
+    config = client.get("/api/v1/auth/config")
+
+    assert config.status_code == 200
+    assert config.json()["configured"] is False
+    assert config.json()["google_enabled"] is False
+    assert config.json()["guest_enabled"] is True
+    assert client.post("/api/v1/auth/guest").status_code == 200
+
+
 def test_connections_are_isolated_by_supabase_subject(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "backend.app.security.auth._decode_supabase_token",

@@ -326,3 +326,23 @@ def test_verified_demo_database_supplies_real_chat_context(
     assert "$5,133.00" in payload["response"]
     assert payload["data_contexts"][0]["order_count"] == 4
     assert payload["data_contexts"][0]["connector"] == "sqlite"
+
+
+def test_playground_can_call_allowlisted_demo_table() -> None:
+    response = client.post(
+        "/api/v1/chat",
+        headers=AUTH,
+        json={
+            "message": "List the latest connected orders",
+            "demo_table": "orders",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["response_mode"] == "database_tool"
+    assert payload["tool_calls"][0]["table"] == "orders"
+    assert payload["tool_calls"][0]["rows_returned"] == 4
+    assert payload["data_contexts"][0]["read_only"] is True
+    assert payload["data_contexts"][0]["rows"][0]["id"] == 1004
+    assert "Order #1004" in payload["response"]

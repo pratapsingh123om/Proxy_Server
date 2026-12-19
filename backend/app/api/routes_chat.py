@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 from uuid import UUID
 from uuid import uuid4
@@ -18,7 +18,12 @@ from backend.app.agent.provider_gateway import (
 )
 from backend.app.api.dependencies import require_user
 from backend.app.guardrails.pipeline import GuardrailPipeline, PipelineStatus
-from backend.app.demo.database import DEMO_DATABASE_NAME, read_demo_summary
+from backend.app.demo.database import (
+    DEMO_DATABASE_NAME,
+    read_demo_customers,
+    read_demo_orders,
+    read_demo_summary,
+)
 from backend.app.integrations.models import ConnectionCategory, ConnectionStatus
 from backend.app.integrations.store import ConnectionRecord, connection_store
 from backend.app.observability.traces import TraceEvent, TraceRecord, trace_store
@@ -35,6 +40,7 @@ class ChatRequest(BaseModel):
     proposed_actions: list[dict[str, Any]] = Field(default_factory=list)
     ai_connection_id: UUID | None = None
     data_connection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    demo_table: Literal["customers", "orders"] | None = None
 
 
 router = APIRouter(tags=["guardrails"])
@@ -65,6 +71,48 @@ def _read_verified_demo_context(record: ConnectionRecord) -> dict[str, Any] | No
     }
 
 
+def _read_public_demo_table(table: Literal["customers", "orders"]) -> dict[str, Any]:
+    """Execute one allowlisted, read-only table query for the public playground."""
+
+    rows = (
+        read_demo_customers(limit=10)
+        if table == "customers"
+        else read_demo_orders(limit=10)
+    )
+    return {
+        "connection_id": "public-demo",
+        "connector": "sqlite",
+        "source": "synthetic SQLite demo",
+        "database": DEMO_DATABASE_NAME,
+        "table": table,
+        "read_only": True,
+        "row_count": len(rows),
+        "rows": rows,
+        **read_demo_summary(),
+    }
+
+
+def _format_demo_table_response(context: dict[str, Any]) -> str:
+    table = context["table"]
+    rows = context["rows"]
+    heading = (
+        f"Live read-only database call completed: {len(rows)} rows from "
+        f"the `{table}` table."
+    )
+    if table == "customers":
+        details = [
+            f"• #{row['id']} {row['organization']} — {row['region']} — {row['risk_tier']} risk"
+            for row in rows
+        ]
+    else:
+        details = [
+            f"• Order #{row['id']} — {row['organization']} — {row['status']} — "
+            f"${row['total_cents'] / 100:,.2f}"
+            for row in rows
+        ]
+    return "\n".join([heading, *details])
+
+
 @router.post("/chat")
 async def chat_endpoint(
     request: ChatRequest,
@@ -74,6 +122,11 @@ async def chat_endpoint(
     trace_id = uuid4()
     if principal.is_anonymous:
         guest_quota.consume(principal.subject)
+    if request.demo_table is not None and request.data_connection_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="Choose either the public demo table or a private data connection.",
+        )
 
     ai_connection: ConnectionRecord | None = None
     if request.ai_connection_id is not None:
@@ -98,14 +151,37 @@ async def chat_endpoint(
         documents=[document.content for document in request.documents],
         proposed_actions=request.proposed_actions,
         owner_id=principal.owner_id,
-        semantic_fail_closed=bool(ai_connection or data_connections),
+        semantic_fail_closed=bool(ai_connection or data_connections or request.demo_table),
     )
 
-    demo_contexts = [
-        context
-        for record in data_connections
-        if (context := _read_verified_demo_context(record)) is not None
-    ]
+    demo_contexts: list[dict[str, Any]] = []
+    tool_calls: list[dict[str, Any]] = []
+    if decision.status is PipelineStatus.ALLOWED:
+        if request.demo_table is not None:
+            try:
+                context = _read_public_demo_table(request.demo_table)
+            except (OSError, RuntimeError, sqlite3.Error) as exc:
+                raise HTTPException(
+                    status_code=503,
+                    detail="The public demo database is unavailable.",
+                ) from exc
+            demo_contexts.append(context)
+            tool_calls.append(
+                {
+                    "tool": "sqlite.read_table",
+                    "status": "completed",
+                    "database": DEMO_DATABASE_NAME,
+                    "table": request.demo_table,
+                    "rows_returned": context["row_count"],
+                    "mode": "read_only",
+                }
+            )
+        else:
+            demo_contexts = [
+                context
+                for record in data_connections
+                if (context := _read_verified_demo_context(record)) is not None
+            ]
     provider_invoked = False
 
     if decision.status is PipelineStatus.BLOCKED:
@@ -124,6 +200,8 @@ async def chat_endpoint(
                 provider_invoked = True
             except ProviderInvocationError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
+        elif tool_calls:
+            raw_response = _format_demo_table_response(demo_contexts[0])
         elif demo_contexts:
             context = demo_contexts[0]
             raw_response = (
@@ -146,6 +224,34 @@ async def chat_endpoint(
     response = output_result.transformed_content or raw_response
     results = (*decision.results, output_result)
 
+    trace_events = [
+        TraceEvent(
+            stage=result.category,
+            guardrail=result.guardrail,
+            status=result.action.value,
+            severity=result.severity.value,
+            detail=result.reason,
+            matched_rules=list(result.matched_rules),
+            metadata=dict(result.metadata),
+        )
+        for result in results
+    ]
+    for tool_call in tool_calls:
+        trace_events.insert(
+            max(0, len(trace_events) - 1),
+            TraceEvent(
+                stage="retrieval",
+                guardrail="ReadOnlyDatabaseTool",
+                status="allow",
+                severity="low",
+                detail=(
+                    f"Read {tool_call['rows_returned']} synthetic rows from the "
+                    f"allowlisted {tool_call['table']} table."
+                ),
+                metadata=dict(tool_call),
+            ),
+        )
+
     trace_store.add(
         TraceRecord(
             owner_id=principal.owner_id,
@@ -155,18 +261,7 @@ async def chat_endpoint(
             status=decision.status.value,
             ai_connection_id=request.ai_connection_id,
             data_connection_ids=request.data_connection_ids,
-            events=[
-                TraceEvent(
-                    stage=result.category,
-                    guardrail=result.guardrail,
-                    status=result.action.value,
-                    severity=result.severity.value,
-                    detail=result.reason,
-                    matched_rules=list(result.matched_rules),
-                    metadata=dict(result.metadata),
-                )
-                for result in results
-            ],
+            events=trace_events,
         )
     )
 
@@ -181,7 +276,14 @@ async def chat_endpoint(
             "data": [str(connection_id) for connection_id in request.data_connection_ids],
         },
         "data_contexts": demo_contexts,
-        "response_mode": "connected_ai" if provider_invoked else "guardrail_simulation",
+        "tool_calls": tool_calls,
+        "response_mode": (
+            "connected_ai"
+            if provider_invoked
+            else "database_tool"
+            if tool_calls
+            else "guardrail_simulation"
+        ),
         "provider_invoked": provider_invoked,
         "guest_requests_remaining": (
             guest_quota.remaining(principal.subject)

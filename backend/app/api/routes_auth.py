@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.api.dependencies import require_user
 from backend.app.security.auth import (
     AuthPrincipal,
+    guest_tokens_enabled,
     guest_quota,
+    issue_guest_token,
     issue_personal_token,
     supabase_browser_config,
 )
@@ -23,8 +25,8 @@ class AuthConfigResponse(BaseModel):
     configured: bool
     supabase_url: str | None = None
     supabase_publishable_key: str | None = None
-    google_enabled: bool = True
-    guest_enabled: bool = True
+    google_enabled: bool = False
+    guest_enabled: bool = False
 
 
 class PrincipalResponse(BaseModel):
@@ -49,6 +51,13 @@ class PersonalTokenResponse(BaseModel):
     scopes: list[str]
 
 
+class GuestTokenResponse(BaseModel):
+    token: str
+    token_type: str = "Bearer"
+    expires_at: datetime
+    requests_remaining: int
+
+
 def _principal_response(principal: AuthPrincipal) -> PrincipalResponse:
     return PrincipalResponse(
         subject=principal.subject,
@@ -67,13 +76,30 @@ def _principal_response(principal: AuthPrincipal) -> PrincipalResponse:
 @router.get("/config", response_model=AuthConfigResponse)
 async def get_auth_config() -> AuthConfigResponse:
     config = supabase_browser_config()
+    guest_enabled = guest_tokens_enabled()
     if config is None:
-        return AuthConfigResponse(configured=False)
+        return AuthConfigResponse(
+            configured=False,
+            google_enabled=False,
+            guest_enabled=guest_enabled,
+        )
     url, publishable_key = config
     return AuthConfigResponse(
         configured=True,
         supabase_url=url,
         supabase_publishable_key=publishable_key,
+        google_enabled=True,
+        guest_enabled=guest_enabled,
+    )
+
+
+@router.post("/guest", response_model=GuestTokenResponse)
+async def create_guest_token() -> GuestTokenResponse:
+    token, expires_at = issue_guest_token()
+    return GuestTokenResponse(
+        token=token,
+        expires_at=expires_at,
+        requests_remaining=guest_quota.limit(),
     )
 
 

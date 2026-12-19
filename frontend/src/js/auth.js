@@ -1,12 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 
-import { getAuthConfig } from './api.js';
+import { createGuestSession, getAuthConfig } from './api.js';
 
 let client = null;
 
 export async function initializeAuth(onSessionChange) {
     const config = await getAuthConfig();
-    if (!config.configured) return { configured: false, session: null };
+    if (!config.configured) {
+        return {
+            configured: false,
+            guestEnabled: Boolean(config.guest_enabled),
+            session: null,
+        };
+    }
 
     client = createClient(config.supabase_url, config.supabase_publishable_key, {
         auth: {
@@ -21,7 +27,11 @@ export async function initializeAuth(onSessionChange) {
     });
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
-    return { configured: true, session: data.session };
+    return {
+        configured: true,
+        guestEnabled: Boolean(config.guest_enabled),
+        session: data.session,
+    };
 }
 
 export async function signInWithGoogle() {
@@ -34,10 +44,12 @@ export async function signInWithGoogle() {
 }
 
 export async function signInAsGuest() {
-    if (!client) throw new Error('Supabase authentication is not configured.');
-    const { data, error } = await client.auth.signInAnonymously();
-    if (error) throw error;
-    return data.session;
+    const result = await createGuestSession();
+    return {
+        access_token: result.token,
+        expires_at: result.expires_at,
+        is_local_guest: true,
+    };
 }
 
 export async function signOut() {

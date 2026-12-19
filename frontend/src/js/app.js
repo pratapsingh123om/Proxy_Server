@@ -186,12 +186,18 @@ async function unlockConsole(token) {
     state.token = token;
     try {
         state.principal = await getCurrentIdentity(token);
-        const [connections, policies, traces] = await Promise.all([
-            listConnections(token), getPolicies(token), listTraces(token),
-        ]);
-        state.connections = connections;
-        state.policies = policies;
-        state.traces = traces;
+        if (state.principal.is_anonymous) {
+            state.connections = [];
+            state.policies = null;
+            state.traces = [];
+        } else {
+            const [connections, policies, traces] = await Promise.all([
+                listConnections(token), getPolicies(token), listTraces(token),
+            ]);
+            state.connections = connections;
+            state.policies = policies;
+            state.traces = traces;
+        }
         sessionStorage.setItem(SESSION_TOKEN_KEY, token);
         updateOperatorUi();
         renderAll();
@@ -207,7 +213,8 @@ async function activateSupabaseSession(session, { notify = false } = {}) {
     if (!session?.access_token) return;
     state.session = session;
     state.token = session.access_token;
-    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    if (session.is_local_guest) sessionStorage.setItem(SESSION_TOKEN_KEY, state.token);
+    else sessionStorage.removeItem(SESSION_TOKEN_KEY);
     try {
         state.principal = await getCurrentIdentity(state.token);
         if (state.principal.is_anonymous) {
@@ -220,6 +227,7 @@ async function activateSupabaseSession(session, { notify = false } = {}) {
         }
         if ($('#operator-modal').open) $('#operator-modal').close();
         updateOperatorUi();
+        if (state.principal.is_anonymous) navigate('playground');
         if (notify) {
             showToast(
                 state.principal.is_anonymous ? 'Guest trial ready' : 'Workspace unlocked',
@@ -577,6 +585,8 @@ function renderRouteSelectors() {
     const selectedData = dataSelect.value;
     aiSelect.replaceChildren(new Option('Guardrail-only simulation', ''));
     dataSelect.replaceChildren(new Option('No data connection', ''));
+    dataSelect.add(new Option('Live demo · customers table (3 rows)', 'demo:customers'));
+    dataSelect.add(new Option('Live demo · orders table (4 rows)', 'demo:orders'));
     for (const connection of state.connections) {
         const suffix = connection.status === 'verified' ? ' · verified' : ' · configured';
         if (connection.category === 'ai_provider') aiSelect.add(new Option(connection.name + suffix, connection.id));
@@ -584,6 +594,7 @@ function renderRouteSelectors() {
     }
     if ([...aiSelect.options].some((option) => option.value === selectedAi)) aiSelect.value = selectedAi;
     if ([...dataSelect.options].some((option) => option.value === selectedData)) dataSelect.value = selectedData;
+    else if (state.principal?.is_anonymous) dataSelect.value = 'demo:customers';
 }
 
 function appendMessage(text, role) {
@@ -607,13 +618,17 @@ function renderDecision(response) {
     summary.className = `decision-summary ${status}`;
     $('strong', summary).textContent = status === 'blocked' ? 'Request blocked safely' : status === 'needs_approval' ? 'Approval required' : 'Request allowed';
     const degraded = response.guardrails.some((item) => item.metadata?.degraded_simulation);
+    const databaseCall = response.tool_calls?.find((item) => item.tool === 'sqlite.read_table');
     $('p', summary).textContent = degraded
         ? 'Semantic judge was unavailable. No AI, data source, or tool was invoked; deterministic checks only.'
+        : databaseCall
+            ? `A live read-only database call returned ${databaseCall.rows_returned} rows from the ${databaseCall.table} table.`
         : response.provider_invoked
             ? `${response.guardrails.length} guardrail stages completed around a live AI-provider response.`
             : `${response.guardrails.length} guardrail stages completed in simulation; no AI provider was invoked.`;
     $('#agent-mode').textContent = response.provider_invoked
         ? 'Live provider response'
+        : databaseCall ? 'Live database read'
         : degraded ? 'Degraded · simulation only' : 'Guardrail simulation';
     const timeline = $('#decision-timeline');
     timeline.replaceChildren();
@@ -622,6 +637,16 @@ function renderDecision(response) {
         const heading = make('div');
         heading.append(make('strong', '', result.guardrail), make('b', '', `${result.category} · ${result.action}`));
         event.append(heading, make('p', '', result.reason));
+        timeline.append(event);
+    }
+    if (databaseCall) {
+        const event = make('div', 'decision-event allow');
+        const heading = make('div');
+        heading.append(make('strong', '', 'SQLite read-only tool'), make('b', '', 'retrieval · allow'));
+        event.append(
+            heading,
+            make('p', '', `Read ${databaseCall.rows_returned} rows from ${databaseCall.database} → ${databaseCall.table}. No write statement was permitted.`),
+        );
         timeline.append(event);
     }
     $('#trace-reference').hidden = false;
@@ -646,9 +671,12 @@ async function submitChat(event) {
     $('#char-count').textContent = '0 / 100k';
     button.disabled = true;
     try {
+        const dataRoute = $('#data-route-select').value;
+        const demoTable = dataRoute.startsWith('demo:') ? dataRoute.slice('demo:'.length) : undefined;
         const response = await sendChatMessage(state.token, message, {
             aiConnectionId: $('#ai-route-select').value || undefined,
-            dataConnectionIds: $('#data-route-select').value ? [$('#data-route-select').value] : [],
+            dataConnectionIds: dataRoute && !demoTable ? [dataRoute] : [],
+            demoTable,
         });
         appendMessage(response.response, 'system');
         renderDecision(response);
@@ -670,7 +698,7 @@ async function submitChat(event) {
 function resetChat() {
     const history = $('#chat-history');
     history.replaceChildren();
-    appendMessage('I’m ready. Try a normal request, a prompt injection, sensitive output, or a risky action.', 'system');
+    appendMessage('I’m ready. Select a live demo table, then ask me to read its rows—or test a prompt injection or risky action.', 'system');
     $('#trace-status').className = 'trace-status neutral';
     $('#trace-status').textContent = 'Waiting';
     const summary = $('#decision-summary');
@@ -827,6 +855,13 @@ function bindEvents() {
         }
     });
     $('#clear-chat').addEventListener('click', resetChat);
+    $('#load-demo-prompt').addEventListener('click', () => {
+        navigate('playground');
+        $('#data-route-select').value = 'demo:customers';
+        $('#chat-input').value = 'Show me the rows in the connected customers table.';
+        $('#chat-input').dispatchEvent(new Event('input'));
+        $('#chat-input').focus();
+    });
     $('#refresh-activity').addEventListener('click', refreshTraces);
     $$('[data-policy]').forEach((input) => input.addEventListener('change', () => changePolicy(input)));
     $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.add('open'); $('#mobile-backdrop').classList.add('open'); });
@@ -857,7 +892,7 @@ async function initialize() {
         });
         state.authConfigured = auth.configured;
         $('#google-login-button').disabled = !auth.configured;
-        $('#guest-login-button').disabled = !auth.configured;
+        $('#guest-login-button').disabled = !auth.guestEnabled;
         if (auth.session) await activateSupabaseSession(auth.session);
         else if (state.token) await unlockConsole(state.token);
     } catch (error) {

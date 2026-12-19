@@ -32,8 +32,10 @@ MANAGEMENT_SCOPES = frozenset(
 ADMIN_SCOPES = MANAGEMENT_SCOPES | {"connections:import-env"}
 GUEST_SCOPES = frozenset({"chat:invoke"})
 PERSONAL_TOKEN_PREFIX = "gai_"
+GUEST_TOKEN_PREFIX = "gai_guest_"
 PERSONAL_TOKEN_ISSUER = "guard-ai"
 PERSONAL_TOKEN_AUDIENCE = "guard-ai-api"
+GUEST_TOKEN_AUDIENCE = "guard-ai-guest"
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,10 @@ def _personal_token_secret(*, required: bool = True) -> str | None:
     return None
 
 
+def guest_tokens_enabled() -> bool:
+    return _personal_token_secret(required=False) is not None
+
+
 def issue_personal_token(
     principal: AuthPrincipal,
     *,
@@ -216,6 +222,55 @@ def issue_personal_token(
     }
     encoded = jwt.encode(payload, secret, algorithm="HS256")
     return f"{PERSONAL_TOKEN_PREFIX}{encoded}", expires_at
+
+
+def issue_guest_token(*, expires_in_minutes: int = 60) -> tuple[str, datetime]:
+    """Create a short-lived, chat-only token for the public demo."""
+
+    secret = _personal_token_secret()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(minutes=max(5, min(expires_in_minutes, 120)))
+    subject = f"guest-{uuid4()}"
+    payload = {
+        "iss": PERSONAL_TOKEN_ISSUER,
+        "aud": GUEST_TOKEN_AUDIENCE,
+        "sub": subject,
+        "is_anonymous": True,
+        "scopes": sorted(GUEST_SCOPES),
+        "iat": now,
+        "exp": expires_at,
+        "jti": str(uuid4()),
+    }
+    encoded = jwt.encode(payload, secret, algorithm="HS256")
+    return f"{GUEST_TOKEN_PREFIX}{encoded}", expires_at
+
+
+def _principal_from_guest_token(token: str) -> AuthPrincipal:
+    secret = _personal_token_secret()
+    try:
+        claims = jwt.decode(
+            token.removeprefix(GUEST_TOKEN_PREFIX),
+            secret,
+            algorithms=["HS256"],
+            audience=GUEST_TOKEN_AUDIENCE,
+            issuer=PERSONAL_TOKEN_ISSUER,
+            options={"require": ["exp", "iat", "sub", "aud", "iss"]},
+        )
+    except InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The guest trial token is invalid or expired.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    subject = str(claims["sub"])
+    return AuthPrincipal(
+        subject=subject,
+        owner_id=f"guest:{subject}",
+        email=None,
+        is_anonymous=True,
+        auth_method="guest_token",
+        scopes=GUEST_SCOPES,
+    )
 
 
 def _principal_from_personal_token(token: str) -> AuthPrincipal:
@@ -263,6 +318,8 @@ async def authenticate_bearer(token: str) -> AuthPrincipal:
             auth_method="legacy_admin",
             scopes=ADMIN_SCOPES,
         )
+    if token.startswith(GUEST_TOKEN_PREFIX):
+        return _principal_from_guest_token(token)
     if token.startswith(PERSONAL_TOKEN_PREFIX):
         return _principal_from_personal_token(token)
 
