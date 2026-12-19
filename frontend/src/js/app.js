@@ -123,7 +123,12 @@ function handleAuthError(error) {
     return false;
 }
 
+const GUEST_RESTRICTED_VIEWS = new Set(['connections', 'activity', 'policies']);
+
 function navigate(viewName) {
+    if (state.principal?.is_anonymous && GUEST_RESTRICTED_VIEWS.has(viewName)) {
+        viewName = 'playground';
+    }
     const target = $(`#view-${viewName}`);
     if (!target) return;
     $$('.view').forEach((view) => view.classList.toggle('active', view === target));
@@ -160,6 +165,10 @@ function updateOperatorUi() {
     $('#operator-label').textContent = state.principal?.email
         || (state.principal?.is_anonymous ? 'Guest trial' : unlocked ? 'Operator session' : 'Sign in');
     $('#import-env-button').hidden = state.principal?.auth_method !== 'legacy_admin';
+    const isGuest = Boolean(state.principal?.is_anonymous);
+    $$('.nav-item').forEach((item) => {
+        item.hidden = isGuest && GUEST_RESTRICTED_VIEWS.has(item.dataset.view);
+    });
 }
 
 function clearIdentity() {
@@ -202,7 +211,13 @@ async function unlockConsole(token) {
         updateOperatorUi();
         renderAll();
         $('#operator-modal').close();
-        showToast('Operator session active', 'Private connection, policy, and trace data is now available.');
+        if (state.principal.is_anonymous) navigate('playground');
+        showToast(
+            state.principal.is_anonymous ? 'Guest trial ready' : 'Operator session active',
+            state.principal.is_anonymous
+                ? `${state.principal.guest_requests_remaining ?? 0} guarded playground requests remain.`
+                : 'Private connection, policy, and trace data is now available.',
+        );
     } catch (error) {
         state.token = prior;
         throw error;
@@ -744,9 +759,11 @@ function renderPolicies() {
     const disabled = !state.policies;
     $$('[data-policy]').forEach((input) => {
         input.disabled = disabled;
-        input.checked = state.policies ? Boolean(state.policies.runtime.policy[input.dataset.policy]) : false;
+        input.checked = state.policies ? Boolean(state.policies.runtime.policy[input.dataset.policy]) : true;
     });
     $('#policy-revision').textContent = state.policies ? `r${state.policies.runtime.revision}` : '—';
+    $('#policy-access-note').hidden = Boolean(state.policies);
+    $('#policy-save-mode').textContent = state.policies ? 'Auto-save' : 'Preview only';
     if (state.policies) {
         $('#transport-group').textContent = state.policies.transport.key_exchange_group;
         $('#transport-tls').textContent = state.policies.transport.tls_version;
@@ -784,9 +801,9 @@ function renderAll() {
 
 function bindEvents() {
     $$('.nav-item').forEach((item) => item.addEventListener('click', () => navigate(item.dataset.view)));
-    $$('[data-action="connect"]').forEach((button) => button.addEventListener('click', openConnectionModal));
+    $$('[data-action="connect"]').forEach((button) => button.addEventListener('click', () => requireOperator(openConnectionModal)));
     $$('[data-action="playground"]').forEach((button) => button.addEventListener('click', () => navigate('playground')));
-    $('#quickstart-button').addEventListener('click', () => { navigate('connections'); if (!state.token) openOperatorModal(); });
+    $('#quickstart-button').addEventListener('click', () => requireOperator(() => navigate('connections')));
     $('#operator-button').addEventListener('click', () => state.token ? openAccountModal() : openOperatorModal());
     $('#operator-modal-close').addEventListener('click', () => $('#operator-modal').close());
     $('#google-login-button').addEventListener('click', async () => {
@@ -830,7 +847,7 @@ function bindEvents() {
             showToast('Copy failed', 'Select and copy the token manually.', 'error');
         }
     });
-    $('#add-connection-button').addEventListener('click', openConnectionModal);
+    $('#add-connection-button').addEventListener('click', () => requireOperator(openConnectionModal));
     $('#import-env-button').addEventListener('click', importConfiguredServices);
     $('#connection-modal-close').addEventListener('click', () => $('#connection-modal').close());
     $('#connector-back').addEventListener('click', showConnectorStep);
@@ -864,6 +881,7 @@ function bindEvents() {
     });
     $('#refresh-activity').addEventListener('click', refreshTraces);
     $$('[data-policy]').forEach((input) => input.addEventListener('change', () => changePolicy(input)));
+    $('#policy-signin-button').addEventListener('click', openOperatorModal);
     $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.add('open'); $('#mobile-backdrop').classList.add('open'); });
     $('#mobile-backdrop').addEventListener('click', () => { $('#sidebar').classList.remove('open'); $('#mobile-backdrop').classList.remove('open'); });
 }
